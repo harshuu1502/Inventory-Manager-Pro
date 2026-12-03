@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>InvManager Pro</title>
+<style>
+  :root{
+    --bg:#f3f5f4; --surface:#ffffff; --ink:#18242b; --muted:#5d6b73;
+    --line:#d9e0e3; --brand:#0f5c6e; --brand-dark:#0a4251;
+    --low:#b4231f; --low-bg:#fdecea; --ok:#1f7a45; --ok-bg:#e7f5ec; --warn:#a15c00;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Segoe UI",system-ui,Arial,sans-serif;background:var(--bg);color:var(--ink);line-height:1.5}
+  header{background:var(--brand);color:#fff;padding:18px 24px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+  header h1{margin:0;font-size:1.4rem}
+  header p{margin:0;font-size:.9rem;opacity:.85}
+  main{max-width:1100px;margin:0 auto;padding:24px 16px 48px;display:grid;gap:24px}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+  .stat{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px 16px}
+  .stat b{display:block;font-size:1.7rem}
+  .stat span{color:var(--muted);font-size:.9rem}
+  .stat.alert b{color:var(--low)}
+  section{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:18px}
+  h2{margin:0 0 14px;font-size:1.15rem}
+  .toolbar{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}
+  input,select,button{font:inherit;padding:9px 11px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink)}
+  input:focus,select:focus,button:focus-visible{outline:3px solid #8cc5d3;outline-offset:1px}
+  .toolbar input{flex:1;min-width:200px}
+  button{cursor:pointer;background:var(--brand);color:#fff;border-color:var(--brand);font-weight:600}
+  button:hover{background:var(--brand-dark)}
+  button.ghost{background:#fff;color:var(--brand)}
+  button.ghost:hover{background:#eef5f7}
+  button.danger{background:#fff;color:var(--low);border-color:var(--low)}
+  button.danger:hover{background:var(--low-bg)}
+  .table-wrap{overflow-x:auto}
+  table{width:100%;border-collapse:collapse;min-width:620px}
+  th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);font-size:.95rem}
+  th{background:#eef2f3;font-weight:600}
+  tr.low td{background:var(--low-bg)}
+  .badge{display:inline-block;padding:2px 9px;border-radius:99px;font-size:.8rem;font-weight:600}
+  .badge.low{background:var(--low);color:#fff}
+  .badge.ok{background:var(--ok-bg);color:var(--ok)}
+  .badge.in{background:var(--ok-bg);color:var(--ok)}
+  .badge.out{background:#fff1dc;color:var(--warn)}
+  form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;align-items:end}
+  label{display:grid;gap:4px;font-size:.88rem;color:var(--muted);font-weight:600}
+  .empty{color:var(--muted);padding:14px 4px}
+  .msg{margin-top:10px;font-size:.92rem;min-height:1.2em}
+  .msg.err{color:var(--low)} .msg.good{color:var(--ok)}
+  footer{text-align:center;color:var(--muted);font-size:.85rem;padding-bottom:24px}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>InvManager Pro</h1>
+    <p>Track items, stock levels and stock movements</p>
+  </div>
+  <button class="ghost" id="resetBtn" type="button">Reset sample data</button>
+</header>
+
+<main>
+  <div class="stats" aria-live="polite">
+    <div class="stat"><b id="sItems">0</b><span>Total items</span></div>
+    <div class="stat"><b id="sUnits">0</b><span>Units in stock</span></div>
+    <div class="stat alert"><b id="sLow">0</b><span>Low-stock items</span></div>
+    <div class="stat"><b id="sValue">0</b><span>Stock value (₹)</span></div>
+  </div>
+
+  <section aria-labelledby="catalogTitle">
+    <h2 id="catalogTitle">Items catalog</h2>
+    <div class="toolbar">
+      <input id="search" type="search" placeholder="Search by name, SKU or category" aria-label="Search items">
+      <select id="filter" aria-label="Filter items">
+        <option value="all">All items</option>
+        <option value="low">Low stock only</option>
+      </select>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>SKU</th><th>Item</th><th>Category</th><th>Price (₹)</th><th>Stock</th><th>Reorder at</th><th>Status</th><th>Action</th></tr></thead>
+        <tbody id="itemsBody"></tbody>
+      </table>
+    </div>
+    <p class="empty" id="itemsEmpty" hidden>No items match your search.</p>
+  </section>
+
+  <section aria-labelledby="addTitle">
+    <h2 id="addTitle">Add new item</h2>
+    <form id="addForm">
+      <label>SKU<input name="sku" required maxlength="12" placeholder="e.g. KB-101"></label>
+      <label>Item name<input name="name" required maxlength="40" placeholder="e.g. Keyboard"></label>
+      <label>Category<input name="category" required maxlength="25" placeholder="e.g. Accessories"></label>
+      <label>Price (₹)<input name="price" type="number" min="0" step="0.01" required></label>
+      <label>Opening stock<input name="stock" type="number" min="0" step="1" required></label>
+      <label>Reorder level<input name="reorder" type="number" min="0" step="1" required></label>
+      <button type="submit">Add item</button>
+    </form>
+    <div class="msg" id="addMsg" role="status"></div>
+  </section>
+
+  <section aria-labelledby="logTitle">
+    <h2 id="logTitle">Log stock movement</h2>
+    <form id="moveForm">
+      <label>Item<select name="item" id="moveItem" required></select></label>
+      <label>Movement type
+        <select name="type"><option value="IN">Stock in (received)</option><option value="OUT">Stock out (issued)</option></select>
+      </label>
+      <label>Quantity<input name="qty" type="number" min="1" step="1" required></label>
+      <label>Note<input name="note" maxlength="60" placeholder="Optional, e.g. Supplier delivery"></label>
+      <button type="submit">Log movement</button>
+    </form>
+    <div class="msg" id="moveMsg" role="status"></div>
+  </section>
+
+  <section aria-labelledby="recentTitle">
+    <h2 id="recentTitle">Recent stock movements</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Date and time</th><th>Item</th><th>Type</th><th>Qty</th><th>Note</th></tr></thead>
+        <tbody id="movesBody"></tbody>
+      </table>
+    </div>
+    <p class="empty" id="movesEmpty" hidden>No movements logged yet. Use the form above to log one.</p>
+  </section>
+</main>
+
+<footer>InvManager Pro. Data is saved in this browser only.</footer>
+
+<script>
+(function(){
+  var KEY_ITEMS = "invmanager_items_v1";
+  var KEY_MOVES = "invmanager_moves_v1";
+
+  var SAMPLE_ITEMS = [
+    {sku:"LP-001", name:"Laptop 14\"", category:"Computers", price:42000, stock:12, reorder:5},
+    {sku:"MS-014", name:"Wireless Mouse", category:"Accessories", price:650, stock:3, reorder:10},
+    {sku:"KB-022", name:"Mechanical Keyboard", category:"Accessories", price:2400, stock:18, reorder:8},
+    {sku:"MN-027", name:"24\" Monitor", category:"Displays", price:9800, stock:2, reorder:4},
+    {sku:"CB-HD2", name:"HDMI Cable 2m", category:"Cables", price:299, stock:40, reorder:15},
+    {sku:"PR-310", name:"Inkjet Printer", category:"Printers", price:7500, stock:6, reorder:3}
+  ];
+
+  function load(key, fallback){
+    try{ var v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; }
+    catch(e){ return fallback; }
+  }
+  function save(key, val){
+    try{ localStorage.setItem(key, JSON.stringify(val)); }catch(e){}
+  }
+
+  var items = load(KEY_ITEMS, null) || JSON.parse(JSON.stringify(SAMPLE_ITEMS));
+  var moves = load(KEY_MOVES, []);
+
+  var $ = function(id){ return document.getElementById(id); };
+
+  function esc(s){
+    return String(s).replace(/[&<>"']/g, function(c){
+      return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+    });
+  }
+  function isLow(it){ return it.stock <= it.reorder; }
+  function money(n){ return Number(n).toLocaleString("en-IN"); }
+  function persist(){ save(KEY_ITEMS, items); save(KEY_MOVES, moves); }
+
+  function renderStats(){
+    var units = 0, value = 0, low = 0;
+    items.forEach(function(it){
+      units += it.stock; value += it.stock * it.price; if(isLow(it)) low++;
+    });
+    $("sItems").textContent = items.length;
+    $("sUnits").textContent = units;
+    $("sLow").textContent = low;
+    $("sValue").textContent = money(value);
+  }
+
+  function renderItems(){
+    var q = $("search").value.trim().toLowerCase();
+    var f = $("filter").value;
+    var rows = items.filter(function(it){
+      var hit = (it.sku + " " + it.name + " " + it.category).toLowerCase().indexOf(q) !== -1;
+      return hit && (f === "all" || isLow(it));
+    });
+    $("itemsBody").innerHTML = rows.map(function(it){
+      var low = isLow(it);
+      return '<tr class="' + (low ? "low" : "") + '">' +
+        "<td>" + esc(it.sku) + "</td>" +
+        "<td>" + esc(it.name) + "</td>" +
+        "<td>" + esc(it.category) + "</td>" +
+        "<td>" + money(it.price) + "</td>" +
+        "<td><strong>" + it.stock + "</strong></td>" +
+        "<td>" + it.reorder + "</td>" +
+        '<td><span class="badge ' + (low ? "low" : "ok") + '">' + (low ? "Low stock" : "In stock") + "</span></td>" +
+        '<td><button class="danger" type="button" data-del="' + esc(it.sku) + '">Delete</button></td>' +
+        "</tr>";
+    }).join("");
+    $("itemsEmpty").hidden = rows.length > 0;
+  }
+
+  function renderSelect(){
+    var cur = $("moveItem").value;
+    $("moveItem").innerHTML = items.map(function(it){
+      return '<option value="' + esc(it.sku) + '">' + esc(it.name) + " (" + esc(it.sku) + ") - " + it.stock + " in stock</option>";
+    }).join("");
+    if(cur) $("moveItem").value = cur;
+  }
+
+  function renderMoves(){
+    var recent = moves.slice(-15).reverse();
+    $("movesBody").innerHTML = recent.map(function(m){
+      return "<tr><td>" + esc(m.time) + "</td><td>" + esc(m.name) + " (" + esc(m.sku) + ")</td>" +
+        '<td><span class="badge ' + (m.type === "IN" ? "in" : "out") + '">' + (m.type === "IN" ? "Stock in" : "Stock out") + "</span></td>" +
+        "<td>" + m.qty + "</td><td>" + esc(m.note || "-") + "</td></tr>";
+    }).join("");
+    $("movesEmpty").hidden = recent.length > 0;
+  }
+
+  function renderAll(){ renderStats(); renderItems(); renderSelect(); renderMoves(); }
+
+  function say(id, text, ok){
+    var el = $(id);
+    el.textContent = text;
+    el.className = "msg " + (ok ? "good" : "err");
+  }
+
+  $("search").addEventListener("input", renderItems);
+  $("filter").addEventListener("change", renderItems);
+
+  $("itemsBody").addEventListener("click", function(e){
+    var sku = e.target.getAttribute("data-del");
+    if(!sku) return;
+    if(confirm("Delete item " + sku + "? Its movement history stays in the log.")){
+      items = items.filter(function(it){ return it.sku !== sku; });
+      persist(); renderAll();
+    }
+  });
+
+  $("addForm").addEventListener("submit", function(e){
+    e.preventDefault();
+    var f = e.target;
+    var sku = f.sku.value.trim().toUpperCase();
+    if(items.some(function(it){ return it.sku === sku; })){
+      say("addMsg", "SKU " + sku + " already exists. Use a different SKU.", false); return;
+    }
+    items.push({
+      sku: sku, name: f.name.value.trim(), category: f.category.value.trim(),
+      price: parseFloat(f.price.value), stock: parseInt(f.stock.value, 10), reorder: parseInt(f.reorder.value, 10)
+    });
+    persist(); renderAll(); f.reset();
+    say("addMsg", "Item " + sku + " added.", true);
+  });
+
+  $("moveForm").addEventListener("submit", function(e){
+    e.preventDefault();
+    var f = e.target;
+    var it = items.filter(function(x){ return x.sku === f.item.value; })[0];
+    var qty = parseInt(f.qty.value, 10);
+    var type = f.type.value;
+    if(!it){ say("moveMsg", "Select an item first.", false); return; }
+    if(type === "OUT" && qty > it.stock){
+      say("moveMsg", "Only " + it.stock + " units of " + it.name + " are in stock. Enter a smaller quantity.", false); return;
+    }
+    it.stock += (type === "IN" ? qty : -qty);
+    moves.push({
+      time: new Date().toLocaleString("en-IN"), sku: it.sku, name: it.name,
+      type: type, qty: qty, note: f.note.value.trim()
+    });
+    persist(); renderAll(); f.qty.value = ""; f.note.value = "";
+    say("moveMsg", "Logged " + (type === "IN" ? "stock in" : "stock out") + " of " + qty + " for " + it.name + ".", true);
+  });
+
+  $("resetBtn").addEventListener("click", function(){
+    if(confirm("Reset all items and movements to the sample data?")){
+      items = JSON.parse(JSON.stringify(SAMPLE_ITEMS)); moves = [];
+      persist(); renderAll();
+    }
+  });
+
+  renderAll();
+})();
+</script>
+</body>
+</html>

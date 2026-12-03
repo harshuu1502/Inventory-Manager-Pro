@@ -1,2 +1,1 @@
-# college-application
-it is a website of a college application
+its a website which can track your inventory.It tracks the inventory and gives u warnings when an item is running low on stock 
